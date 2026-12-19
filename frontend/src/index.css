@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 120 14% 98%;
+    --foreground: 215 28% 17%;
+    --border: 138 16% 86%;
+    --input: 138 16% 84%;
+    --ring: 142 64% 24%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    font-family: 'Inter', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+    background-color: #f8faf8;
+    color: #1f2937;
+  }
+}
+
+.leaflet-container {
+  font-family: 'Inter', 'Noto Sans Kannada', system-ui, sans-serif;
+  z-index: 1;
+  border-radius: 0.75rem;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

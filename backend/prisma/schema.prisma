@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Allowed values enforced via Zod & backend constants (SQLite compatible):
+// User.role: "CUSTOMER" | "VENDOR" | "ADMIN"
+// User.language: "en" | "kn"
+// Vendor.verificationStatus: "PENDING" | "APPROVED" | "REJECTED"
+// Product.availabilityStatus: "AVAILABLE" | "LIMITED_STOCK" | "OUT_OF_STOCK"
+// Enquiry.status: "PENDING" | "RESPONDED" | "CLOSED"
+// Notification.type: "ENQUIRY" | "OFFER" | "VENDOR_APPROVAL" | "SYSTEM" | "STOCK"
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  role         String   @default("CUSTOMER")
+  language     String   @default("en")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  vendor           Vendor?
+  customerProfile  CustomerProfile?
+  enquiriesSent    Enquiry[]         @relation("CustomerEnquiries")
+  enquiryResponses EnquiryResponse[] @relation("ResponderMessages")
+  notifications    Notification[]
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model Vendor {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  ownerName          String
+  shopName           String
+  email              String   @unique
+  phone              String
+  description        String?
+  address            String
+  city               String
+  state              String
+  pinCode            String
+  latitude           Float
+  longitude          Float
+  businessCategory   String
+  shopLogo           String?
+  shopImage          String?
+  verificationStatus String   @default("PENDING")
+  rejectionReason    String?
+  openingHours       String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products  Product[]
+  enquiries Enquiry[]
+  offers    Offer[]
+
+  @@index([verificationStatus])
+  @@index([city])
+  @@index([businessCategory])
+  @@index([latitude, longitude])
+}
+
+model CustomerProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  address   String?
+  city      String?
+  state     String?
+  pinCode   String?
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([city])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  nameKn      String?
+  icon        String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([isActive])
+}
+
+model Product {
+  id                 String   @id @default(cuid())
+  vendorId           String
+  categoryId         String
+  name               String
+  nameKn             String?
+  description        String?
+  image              String?
+  unit               String
+  price              Float
+  stockQuantity      Float    @default(0)
+  availabilityStatus String   @default("AVAILABLE")
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  vendor              Vendor                       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  category            Category                     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  enquiries           Enquiry[]
+  offers              Offer[]
+  availabilityHistory ProductAvailabilityHistory[]
+
+  @@index([vendorId])
+  @@index([categoryId])
+  @@index([name])
+  @@index([availabilityStatus])
+  @@index([price])
+}
+
+model Enquiry {
+  id         String   @id @default(cuid())
+  customerId String
+  vendorId   String
+  productId  String?
+  subject    String?
+  message    String
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer  User              @relation("CustomerEnquiries", fields: [customerId], references: [id], onDelete: Cascade)
+  vendor    Vendor            @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  product   Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  responses EnquiryResponse[]
+
+  @@index([customerId])
+  @@index([vendorId])
+  @@index([productId])
+  @@index([status])
+}
+
+model EnquiryResponse {
+  id          String   @id @default(cuid())
+  enquiryId   String
+  responderId String
+  message     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  enquiry   Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  responder User    @relation("ResponderMessages", fields: [responderId], references: [id], onDelete: Cascade)
+
+  @@index([enquiryId])
+  @@index([responderId])
+}
+
+model Offer {
+  id                 String   @id @default(cuid())
+  vendorId           String
+  productId          String
+  title              String?
+  description        String?
+  originalPrice      Float
+  discountedPrice    Float
+  discountPercentage Float
+  quantityAvailable  Float
+  startTime          DateTime @default(now())
+  expiryTime         DateTime
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  vendor  Vendor  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId])
+  @@index([productId])
+  @@index([isActive, expiryTime])
+}
+
+model ProductAvailabilityHistory {
+  id                 String   @id @default(cuid())
+  productId          String
+  previousPrice      Float?
+  newPrice           Float
+  previousQuantity   Float?
+  newQuantity        Float
+  previousStatus     String?
+  newStatus          String
+  source             String   @default("MANUAL")
+  note               String?
+  createdAt          DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("SYSTEM")
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
